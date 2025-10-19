@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modul 3: Seni Menjalin Peristiwa - Cendekia Aksara</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- PDF Generation Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+    <style>
+        :root {
+            --navy: #192A51;
+            --mustard: #FFC72C;
+            --white: #FFFFFF;
+            --light-gray: #f0f2f5;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--light-gray); /* Changed background for canvas feel */
+            color: var(--navy);
+            overflow: hidden;
+        }
+
+        #presentation-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .slide {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex; /* Kept flex for centering the wrapper */
+            justify-content: center;
+            align-items: center;
+            background-color: transparent; /* Slide container is now transparent */
+            opacity: 0;
+            visibility: hidden;
+            transform: scale(0.95);
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+        }
+        
+        /* The visible "canvas" for the slide content */
+        .slide-content-wrapper {
+            width: 90%;
+            height: 90%;
+            max-width: 1100px;
+            max-height: 700px;
+            background-color: var(--white);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 4vw;
+            text-align: center;
+            /* FIX: This makes the wrapper itself scrollable if content overflows */
+            overflow-y: auto;
+            position: relative; /* Needed for pseudo-elements */
+            overflow: hidden;   /* Keeps decorations inside the rounded corners */
+        }
+
+        /* Ensure all direct children are above the pseudo-elements */
+        .slide-content-wrapper > * {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* The decorations */
+        .slide-content-wrapper::before,
+        .slide-content-wrapper::after {
+            content: '';
+            position: absolute;
+            z-index: 0;
+            transition: all 0.4s ease-in-out;
+            opacity: 0.6;
+        }
+
+        /* Top-left decoration (mustard) */
+        .slide-content-wrapper::before {
+            top: 0;
+            left: 0;
+            width: 150px;
+            height: 150px;
+            background: linear-gradient(135deg, var(--mustard) 25%, transparent 25.1%);
+        }
+
+        /* Bottom-right decoration (navy) */
+        .slide-content-wrapper::after {
+            bottom: 0;
+            right: 0;
+            width: 200px;
+            height: 200px;
+            background: linear-gradient(315deg, var(--navy) 25%, transparent 25.1%);
+        }
+
+        /* Animate on hover for a nice touch */
+        .slide.active .slide-content-wrapper:hover::before {
+            transform: translate(10px, 10px) rotate(5deg);
+            opacity: 0.8;
+        }
+
+        .slide.active .slide-content-wrapper:hover::after {
+            transform: translate(-10px, -10px) rotate(-5deg);
+            opacity: 0.8;
+        }
+
+
+        .slide.active {
+            opacity: 1;
+            visibility: visible;
+            z-index: 10;
+            transform: scale(1);
+        }
+
+        /* --- FONT SIZE STANDARDIZATION --- */
+        .slide .slide-title { font-size: 2.8rem; font-weight: 700; color: var(--navy); margin-bottom: 0.75rem; }
+        .slide .slide-subtitle { font-size: 1.5rem; font-weight: 600; color: var(--mustard); margin-bottom: 2rem; }
+        .slide .slide-body, .slide ul li { font-size: 1.1rem; line-height: 1.8; }
+        .slide p { margin-left: auto; margin-right: auto; max-width: 800px;}
+        .slide ul { list-style-type: none; padding: 0; max-width: 700px; text-align: left; margin-left: auto; margin-right: auto;}
+        .slide ul li { background-color: #f8f9fa; border-left: 5px solid var(--mustard); padding: 1rem 1.5rem; margin-bottom: 1rem; border-radius: 8px; }
+
+        .logo { max-width: 120px; margin-bottom: 1.5rem; border-radius: 12px; }
+        .logo-footer { max-width: 80px; margin-top: 1.5rem; }
+
+        .nav-controls { position: fixed; bottom: 30px; right: 30px; z-index: 100; display: flex; gap: 1rem; }
+        .nav-btn { background-color: var(--navy); color: var(--white); border: none; width: 50px; height: 50px; border-radius: 50%; font-size: 1.5rem; cursor: pointer; box-shadow: 0 5px 15px rgba(25, 42, 81, 0.3); transition: all 0.3s; display: flex; justify-content: center; align-items: center;}
+        .nav-btn:hover { background-color: var(--mustard); color: var(--navy); transform: translateY(-3px); }
+        .slide-counter { position: fixed; bottom: 30px; left: 30px; z-index: 100; background-color: rgba(25, 42, 81, 0.8); color: var(--white); padding: 0.5rem 1rem; border-radius: 20px; font-size: 0.9rem; }
+
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }
+        .icon { width: 70px; height: 70px; margin-bottom: 1.2rem; color: var(--mustard); }
+        .icon-animated { animation: float 4s ease-in-out infinite; }
+        
+        .comparison-table { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; width: 100%; text-align: left; }
+        .table-col .table-title { font-size: 1.3rem; font-weight: 600; color: var(--mustard); border-bottom: 2px solid var(--navy); padding-bottom: 0.5rem; margin-bottom: 1rem; }
+        .table-col p { font-size: 1rem; background: #f8f9fa; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; }
+
+        .pdf-btn { background-color: var(--mustard); color: var(--navy); font-weight: 600; padding: 0.8rem 1.8rem; border-radius: 50px; margin-top: 1.5rem; cursor: pointer; transition: transform 0.3s, box-shadow 0.3s; border: 2px solid var(--navy); }
+        .pdf-btn:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(25, 42, 81, 0.2); }
+        
+        #loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.9); display: none; justify-content: center; align-items: center; z-index: 9999; flex-direction: column; color: var(--navy); font-size: 1.2rem; }
+        .spinner { width: 56px; height: 56px; border: 7px solid var(--mustard); border-bottom-color: var(--navy); border-radius: 50%; display: inline-block; box-sizing: border-box; animation: rotation 1s linear infinite; margin-bottom: 1rem; }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        /* NEW: Progress text element */
+        #loader-text { font-weight: 600; }
+
+        /* --- SLIDE OVERVIEW / SORTER VIEW --- */
+        #slide-overview { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--light-gray); z-index: 50; padding: 80px 40px 40px; overflow-y: auto; display: none; }
+        #overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 25px; }
+        .overview-thumbnail { background-color: var(--white); border: 1px solid #ddd; border-radius: 8px; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.05); position: relative; aspect-ratio: 16 / 9; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 15px; text-align: center; }
+        .overview-thumbnail:hover { transform: translateY(-5px) scale(1.03); box-shadow: 0 8px 25px rgba(0,0,0,0.1); border-color: var(--mustard); }
+        .thumb-number { position: absolute; top: 10px; left: 10px; background-color: var(--navy); color: var(--white); border-radius: 50%; width: 30px; height: 30px; font-size: 0.9rem; font-weight: 600; display: flex; justify-content: center; align-items: center; }
+        .thumb-title { font-size: 1rem; font-weight: 600; }
+
+        @media (max-width: 768px) {
+            .slide .slide-title { font-size: 2rem; } .slide .slide-subtitle { font-size: 1.2rem; }
+            .slide .slide-body, .slide ul li { font-size: 1rem; }
+            .comparison-table { grid-template-columns: 1fr; }
+            #overview-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+        }
+
+        /* --- PDF-DEDICATED STYLES --- */
+        .pdf-render-page {
+            font-family: 'Poppins', sans-serif;
+            color: var(--navy);
+            background: var(--white);
+            width: 297mm; /* A4 landscape width */
+            min-height: 210mm; /* A4 landscape height */
+            box-sizing: border-box;
+            padding: 20mm; /* Increased padding for better margins */
+            display: flex;
+            flex-direction: column;
+        }
+        .pdf-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--mustard);
+            padding-bottom: 10px;
+        }
+        .pdf-header img {
+            width: 60px;
+        }
+        .pdf-header-text {
+            text-align: right;
+        }
+        .pdf-header-text h1 { font-size: 18pt; font-weight: 700; margin: 0; color: var(--navy); }
+        .pdf-header-text p { font-size: 12pt; margin: 0; color: #555; }
+        .pdf-content {
+            flex-grow: 1;
+            padding-top: 10mm;
+            text-align: left; /* Content is left-aligned in PDF */
+            display: flex; /* Added for vertical centering */
+            flex-direction: column; /* Added for vertical centering */
+            justify-content: center; /* Added for vertical centering */
+        }
+        .pdf-content h3 { font-size: 24pt; font-weight: 700; color: var(--navy); margin-bottom: 12px;} /* Increased font size */
+        .pdf-content p, .pdf-content ul li { font-size: 14pt; line-height: 1.6; } /* Increased font size */
+        .pdf-content ul { list-style-type: none; padding-left: 0; }
+        .pdf-content ul li { background-color: #f8f9fa; border-left: 4px solid var(--mustard); padding: 10px 15px; margin-bottom: 8px; border-radius: 4px; }
+        .pdf-footer {
+            text-align: center;
+            padding-top: 10px;
+            margin-top: auto;
+            border-top: 1px solid #eee;
+            font-size: 9pt;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <p id="loader-text">Sedang mempersiapkan PDF...</p>
+    </div>
+
+    <!-- NEW: Slide Sorter View -->
+    <div id="slide-overview">
+        <div id="overview-grid"></div>
+    </div>
+
+    <div id="presentation-container">
+        <!-- Slide 1: Judul Utama -->
+        <div class="slide active">
+            <div class="slide-content-wrapper">
+                <img src="https://i.imgur.com/5Srjyo4.png" alt="Logo Cendekia Aksara" class="logo mx-auto" onerror="this.style.display='none'">
+                <h1 class="slide-title">SENI MENJALIN PERISTIWA</h1>
+                <h2 class="slide-subtitle">Merangkai Semua Elemen Menjadi Alur yang Menarik dan Dinamis</h2>
+            </div>
+        </div>
+
+        <!-- Slide 2: Selamat Datang di Pekan Ketiga! -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                 <h3 class="slide-title">Selamat Datang di Pekan Ketiga!</h3>
+                 <p class="slide-body">Sejauh ini, kita sudah punya Peta Cerita (Premis) dan Penjelajah (Profil Karakter). Sekarang, tiba saatnya kita menekan tombol "Mulai" dan mengizinkan karakter kita untuk hidup di atas halaman.</p>
+            </div>
+        </div>
+        
+        <!-- Slide 3: Misi Hari Ini -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Misi: Adegan Perkenalan yang Kuat</h3>
+                <p class="slide-body">Di akhir sesi, kamu akan mampu merancang dan menulis sebuah adegan perkenalan singkat yang efektif. Adegan ini adalah "jabat tangan" antara karaktermu dengan pembaca.</p>
+            </div>
+        </div>
+
+        <!-- Slide 4: Agenda Sesi -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Peta Perjalanan Kita Hari Ini</h3>
+                <ul>
+                    <li>Pengenalan Seni Narasi dan Seni Dialog.</li>
+                    <li>"Bedah Karya": Merancang debut karakter berdasarkan profil.</li>
+                    <li>Pengarahan Tugas Proyek Lanjutan.</li>
+                </ul>
+            </div>
+        </div>
+        
+        <!-- Slide 5: Dua "Kuas" Utama Penulis -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Dua "Kuas" Utama Penulis</h3>
+                <p class="slide-body">Untuk melukis sebuah adegan, kita akan belajar menggunakan dua "kuas" utama. Keduanya harus bekerja sama untuk menciptakan pengalaman yang imersif bagi pembaca.</p>
+            </div>
+        </div>
+
+        <!-- Slide 6: Kuas Pertama: Seni Narasi -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Kuas Pertama: Seni Narasi</h3>
+                <p class="slide-body">Narasi adalah semua teks dalam cerita yang bukan merupakan dialog. Fungsinya adalah membangun latar, menunjukkan tindakan, dan mengungkap persepsi karakter.</p>
+            </div>
+        </div>
+
+        <!-- Slide 7: Prinsip Kunci Narasi: Show, Don't Tell -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Tunjukkan, Jangan Jelaskan!</h3>
+                <div class="comparison-table mx-auto">
+                    <div class="table-col"><h4 class="table-title">Menjelaskan ❌</h4><p>"Rina adalah gadis yang ceroboh."</p></div>
+                    <div class="table-col"><h4 class="table-title">Menunjukkan ✅</h4><p>"Rina berjalan tergesa-gesa sambil menabrak tepi meja, membuat tumpukan buku di atasnya berjatuhan ke lantai."</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 8: Kuas Kedua: Seni Dialog -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Kuas Kedua: Seni Dialog</h3>
+                <p class="slide-body">Dialog adalah kata-kata yang diucapkan oleh karakter. Dialog yang baik tidak pernah sekadar obrolan kosong, melainkan selalu memiliki tujuan.</p>
+            </div>
+        </div>
+
+        <!-- Slide 9: 3 Fungsi Utama Dialog -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">3 Fungsi Utama Dialog</h3>
+                <ul>
+                    <li><strong>Mengungkap Kepribadian:</strong> Cara bicara mencerminkan sifat dan emosi karakter.</li>
+                    <li><strong>Menyampaikan Informasi:</strong> Memberi info plot secara alami.</li>
+                    <li><strong>Memajukan Alur Cerita:</strong> Menciptakan konflik atau keputusan baru.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Slide 10: Prinsip Kunci Dialog: Suara yang Unik -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Prinsip Kunci Dialog: Suara yang Unik</h3>
+                <p class="slide-body">Setiap karakter harus memiliki "suara" yang unik. Seorang profesor akan berbicara dengan kalimat terstruktur, berbeda dengan seorang preman pasar.</p>
+            </div>
+        </div>
+        
+        <!-- Slide 11: "Bedah Karya" -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">"Bedah Karya": Merancang Debut Sang Karakter</h3>
+                <p class="slide-body">Sekarang, kita akan membawa Profil Karakter yang statis dari tugas minggu lalu dan memberinya nyawa dalam sebuah adegan yang dinamis.</p>
+            </div>
+        </div>
+
+        <!-- Slide 12: Tujuan Latihan -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Tujuan Latihan</h3>
+                <p class="slide-body">Melatih kita untuk menerjemahkan poin-poin dalam profil karakter menjadi tindakan (narasi) dan ucapan (dialog) yang konkret dalam sebuah adegan.</p>
+            </div>
+        </div>
+
+        <!-- Slide 13: Studi Kasus & Diskusi -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Studi Kasus & Diskusi</h3>
+                <p class="slide-body">Kita akan memilih 2-3 contoh Profil Karakter dari tugas siswa. Poin-poin kunci (misal: "Psikologis: perfeksionis, cemas") akan kita sorot untuk didiskusikan bersama.</p>
+            </div>
+        </div>
+
+        <!-- Slide 14: Diskusi Narasi -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Diskusi Bagian 1: Narasi & Tindakan</h3>
+                <p class="slide-body">"Adegan seperti apa yang bisa langsung menunjukkan sifat perfeksionisnya tanpa perlu kita jelaskan? Di mana dia dan apa yang sedang dia lakukan?"</p>
+            </div>
+        </div>
+
+        <!-- Slide 15: Diskusi Dialog -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Diskusi Bagian 2: Dialog</h3>
+                <p class="slide-body">"Jika ada orang lain masuk dan menyapanya, apa kalimat pertama yang mungkin ia ucapkan? Apakah akan terdengar ramah, terganggu, atau gugup?"</p>
+            </div>
+        </div>
+        
+        <!-- Slide 16: Diskusi Sinergi -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Diskusi Bagian 3: Sinergi</h3>
+                <p class="slide-body">"Bagaimana kita bisa menggabungkan tindakan (narasi) dengan ucapannya (dialog) untuk menunjukkan kecemasannya saat diganggu?"</p>
+            </div>
+        </div>
+
+        <!-- Slide 17: Refleksi Individual -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Saatnya Membuat Sketsa (5 Menit)</h3>
+                <p class="slide-body">Sekarang, lihat kembali profil karaktermu. Mulailah membuat sketsa kasar untuk adegan perkenalan mereka di buku catatanmu.</p>
+            </div>
+        </div>
+
+        <!-- Slide 18: Tugas Minggu Ini -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Misi Ketigamu: Adegan Perkenalan Karakter</h3>
+                <p class="slide-subtitle">Tugas Minggu Ini</p>
+            </div>
+        </div>
+
+        <!-- Slide 19: Instruksi Tugas -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Instruksi Tugas</h3>
+                <p class="slide-body">Tulislah satu adegan perkenalan pendek (sekitar 200 kata) berdasarkan Profil Karakter yang telah kamu buat. Ini adalah momen pertama pembaca bertemu dengan karakter utamamu.</p>
+            </div>
+        </div>
+
+        <!-- Slide 20: Daftar Periksa -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Daftar Periksa Adegan yang Baik</h3>
+                <ul>
+                    <li>✅ Menempatkan karakter dalam latar yang jelas.</li>
+                    <li>✅ Menunjukkan minimal satu sifat kunci melalui tindakan.</li>
+                    <li>✅ Memiliki dialog yang otentik (jika ada).</li>
+                    <li>✅ Menciptakan kesan atau pertanyaan di benak pembaca.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Slide 21: Contoh Lemah vs Kuat -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Contoh: Lemah vs. Kuat</h3>
+                 <div class="comparison-table mx-auto">
+                    <div class="table-col"><h4 class="table-title">Contoh Lemah ❌</h4><p>"Bagas adalah pria yang sangat teliti dan tidak suka diganggu..."</p></div>
+                    <div class="table-col"><h4 class="table-title">Contoh Kuat ✅</h4><p>"Jarum jam di dinding berdetak... Di bawah sorot lampu meja, tangan Bagas bergerak dengan presisi seorang ahli bedah... 'Tiga puluh detik lagi,' desisnya."</p></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Slide 22: Format Pengumpulan -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Format Pengumpulan</h3>
+                <p class="slide-body">Kumpulkan dalam format dokumen (.docx atau .pdf) di Website Cendekia Aksara.</p>
+            </div>
+        </div>
+
+        <!-- Slide 23: Penutup & Rangkuman -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Penutup & Rangkuman</h3>
+                <p class="slide-body">Hari ini kita telah mengambil langkah besar dari merencanakan menjadi menulis. Ingat, adegan perkenalan adalah janjimu kepada pembaca tentang siapa karaktermu dan cerita seperti apa yang akan mereka alami.</p>
+            </div>
+        </div>
+        
+        <!-- Slide 24: Sampai Jumpa Minggu Depan! -->
+        <div class="slide">
+            <div class="slide-content-wrapper">
+                <h3 class="slide-title">Sampai Jumpa Minggu Depan!</h3>
+                <p class="slide-body">Minggu depan, kita akan membahas cara "merusak" kehidupan nyaman karakter kita dengan sebuah peristiwa pemicu yang akan memulai petualangan besarnya.</p>
+                <h2 class="slide-subtitle mt-8">Selamat Menulis Adegan Pertama Anda!</h2>
+                 <button id="downloadPdfBtn" class="pdf-btn">Dapatkan PDF Materi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kontrol Navigasi -->
+    <div class="nav-controls">
+        <!-- NEW: Grid View Button -->
+        <button id="overviewBtn" class="nav-btn" aria-label="Tampilkan semua slide">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        </button>
+        <button id="prevBtn" class="nav-btn" aria-label="Slide sebelumnya">‹</button>
+        <button id="nextBtn" class="nav-btn" aria-label="Slide berikutnya">›</button>
+    </div>
+
+    <!-- Nomor Slide -->
+    <div id="slide-counter" class="slide-counter"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const slides = document.querySelectorAll('.slide');
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            const overviewBtn = document.getElementById('overviewBtn');
+            const slideCounter = document.getElementById('slide-counter');
+            const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+            const loader = document.getElementById('loader');
+            const loaderText = document.getElementById('loader-text'); // Get loader text element
+            const slideOverview = document.getElementById('slide-overview');
+            const overviewGrid = document.getElementById('overview-grid');
+            
+            let currentSlide = 0;
+            const totalSlides = slides.length;
+
+            function updateSlideCounter() {
+                slideCounter.textContent = `${currentSlide + 1} / ${totalSlides}`;
+            }
+
+            function showSlide(index, fromOverview = false) {
+                if (index < 0 || index >= totalSlides) return;
+                currentSlide = index;
+                slides.forEach(slide => slide.classList.remove('active'));
+                slides[index].classList.add('active');
+                updateSlideCounter();
+                if (fromOverview) {
+                    slideOverview.style.display = 'none';
+                }
+            }
+            
+            function populateOverview() {
+                overviewGrid.innerHTML = '';
+                slides.forEach((slide, index) => {
+                    const thumb = document.createElement('div');
+                    thumb.className = 'overview-thumbnail';
+                    
+                    const titleEl = slide.querySelector('h1, h3, .slide-title');
+                    const titleText = titleEl ? titleEl.textContent.trim() : `Slide ${index + 1}`;
+                    
+                    thumb.innerHTML = `
+                        <div class="thumb-number">${index + 1}</div>
+                        <div class="thumb-title">${titleText}</div>
+                    `;
+                    thumb.addEventListener('click', () => showSlide(index, true));
+                    overviewGrid.appendChild(thumb);
+                });
+            }
+
+            function toggleOverview() {
+                if (slideOverview.style.display === 'block') {
+                    slideOverview.style.display = 'none';
+                } else {
+                    slideOverview.style.display = 'block';
+                }
+            }
+
+            // Event Listeners
+            nextBtn.addEventListener('click', () => showSlide((currentSlide + 1) % totalSlides));
+            prevBtn.addEventListener('click', () => showSlide((currentSlide - 1 + totalSlides) % totalSlides));
+            overviewBtn.addEventListener('click', toggleOverview);
+
+            document.addEventListener('keydown', (e) => {
+                if (slideOverview.style.display === 'block') {
+                    if (e.key === 'Escape') toggleOverview();
+                    return;
+                }
+                if (e.key === 'ArrowRight' || e.key === ' ') showSlide((currentSlide + 1) % totalSlides);
+                else if (e.key === 'ArrowLeft') showSlide((currentSlide - 1 + totalSlides) % totalSlides);
+                else if (e.key === 'Escape') toggleOverview();
+            });
+
+            // Inisialisasi
+            showSlide(currentSlide);
+            populateOverview();
+
+            // --- FUNGSI GENERATE PDF (DENGAN PERBAIKAN BUG) ---
+            downloadPdfBtn.addEventListener('click', async () => {
+                loader.style.display = 'flex';
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+                
+                const tempRenderContainer = document.createElement('div');
+                tempRenderContainer.style.position = 'absolute';
+                tempRenderContainer.style.left = '-9999px'; // Move it off-screen
+                document.body.appendChild(tempRenderContainer);
+
+                // Helper function to ensure all images in an element are loaded
+                const waitForImages = (element) => {
+                    const images = Array.from(element.getElementsByTagName('img'));
+                    const promises = images.map(img => {
+                        // Skip if the src is not set or empty
+                        if (!img.src) return Promise.resolve();
+                        return new Promise((resolve, reject) => {
+                            if (img.complete) {
+                                resolve();
+                            } else {
+                                img.onload = resolve;
+                                img.onerror = () => {
+                                    console.warn('Could not load image:', img.src);
+                                    resolve(); // Resolve anyway to not block PDF generation
+                                };
+                            }
+                        });
+                    });
+                    return Promise.all(promises);
+                };
+
+                for (let i = 0; i < slides.length; i++) {
+                    loaderText.textContent = `Mempersiapkan halaman ${i + 1} dari ${totalSlides}...`;
+                    
+                    const originalSlideContent = slides[i].querySelector('.slide-content-wrapper').cloneNode(true);
+                    const pdfPage = document.createElement('div');
+                    pdfPage.className = 'pdf-render-page';
+
+                    const logoImgElement = document.querySelector('.logo');
+                    const logoSrc = logoImgElement ? logoImgElement.src : '';
+                    
+                    pdfPage.innerHTML = `
+                        <div class="pdf-header">
+                            <img src="${logoSrc}" alt="Logo">
+                            <div class="pdf-header-text">
+                                <h1>Cendekia Aksara</h1>
+                                <p>Modul 3: Seni Menjalin Peristiwa</p>
+                            </div>
+                        </div>
+                        <div class="pdf-content"></div>
+                        <div class="pdf-footer">
+                            Halaman ${i + 1} dari ${totalSlides}
+                        </div>
+                    `;
+                    const contentContainer = pdfPage.querySelector('.pdf-content');
+                    while (originalSlideContent.firstChild) {
+                        contentContainer.appendChild(originalSlideContent.firstChild);
+                    }
+                    
+                    tempRenderContainer.innerHTML = '';
+                    tempRenderContainer.appendChild(pdfPage);
+
+                    try {
+                        // **THE FIX**: Wait for images to load before rendering canvas
+                        await waitForImages(pdfPage);
+
+                        const canvas = await html2canvas(pdfPage, {
+                            scale: 2, 
+                            useCORS: true,
+                        });
+                        
+                        if (i > 0) doc.addPage();
+
+                        const imgData = canvas.toDataURL('image/jpeg', 0.8);
+                        const pdfWidth = doc.internal.pageSize.getWidth();
+                        const pdfHeight = doc.internal.pageSize.getHeight();
+                        
+                        doc.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+
+                    } catch (error) {
+                        console.error(`Gagal menangkap slide ${i+1}:`, error);
+                        loaderText.textContent = 'Terjadi kesalahan. Silakan coba lagi.';
+                        // Wait a bit before hiding the loader so user can see the message
+                        setTimeout(() => {
+                           loader.style.display = 'none';
+                           loaderText.textContent = 'Sedang mempersiapkan PDF...';
+                        }, 2000);
+                        document.body.removeChild(tempRenderContainer);
+                        return; // Stop the process
+                    }
+                }
+                
+                document.body.removeChild(tempRenderContainer);
+                doc.save('Materi Modul 3 - Cendekia Aksara.pdf');
+                loaderText.textContent = 'Sedang mempersiapkan PDF...';
+                loader.style.display = 'none';
+            });
+        });
+    </script>
+</body>
+</html>
+
